@@ -1,0 +1,138 @@
+:root {
+    --primary-color: #ae4c85;
+    --secondary-color: #721c5e;
+    --nav-h: 70px;
+    --text-dark: #2c3e50;
+    --text-light: #6c757d;
+    --bg-white: #ffffff;
+    --shadow-light: 0 2px 10px rgba(0,0,0,0.1);
+    --shadow-medium: 0 4px 20px rgba(0,0,0,0.15);
+}
+
+.primary-color {
+    color: var(--primary-color) !important;
+}
+
+/* Navbar Styles */
+.navbar {
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+}
+
+.navbar.navbar-transparent {
+    background: transparent !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+}
+
+
+.navbar.navbar-transparent .nav-link {
+    color: #fff !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .4);
+}
+
+.navbar.navbar-transparent .register-btn {
+    border-color: #fff;
+    color: #fff;
+}
+
+.navbar.navbar-transparent .register-btn:hover {
+    background: #fff;
+    color: var(--primary-color) !important;
+}
+
+.navbar-brand {
+    font-family: "Pacifico", cursive;
+    transition: all 0.3s ease;
+    color: var(--primary-color) !important;
+}
+
+.navbar-brand:hover {
+    transform: scale(1.05);
+}
+
+.nav-link {
+    position: relative;
+    transition: all 0.3s ease;
+    font-weight: 500;
+}
+
+.nav-link:hover {
+    color: var(--primary-color) !important;
+}
+
+.nav-link::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 2px;
+    bottom: 0;
+    left: 50%;
+    background-color: var(--primary-color);
+    transition: all 0.3s ease;
+    transform: translateX(-50%);
+}
+
+.nav-link:hover::after {
+    width: 80%;
+}
+
+.navbar-toggler:focus {
+    box-shadow: none;
+}
+
+.register-btn {
+    color: #fff;
+    border: 2px solid var(--primary-color);
+    transition: all 0.3s ease;
+}
+
+.register-btn:hover {
+    background: var(--primary-dark) !important;
+    color: white !important;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(174, 76, 133, 0.3);
+}
+
+/* User Dropdown Styles */
+.navbar .dropdown-toggle:hover {
+    background: rgba(174, 76, 133, 0.1) !important;
+}
+
+.navbar .dropdown-menu {
+    border: none;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+.navbar .dropdown-item:hover {
+    background: rgba(174, 76, 133, 0.1);
+    color: var(--primary-color);
+}
+
+.navbar .dropdown-item i {
+    width: 20px;
+    text-align: center;
+}
+
+/* User Avatar */
+.user-avatar {
+    box-shadow: 0 2px 8px rgba(174, 76, 133, 0.2);
+}
+
+/* Responsive adjustments */
+@media (max-width: 991px) {
+    .navbar-nav.ms-auto {
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid rgba(0, 0, 0, 0.1);
+    }
+    
+    .navbar-nav.ms-auto .nav-item {
+        margin-bottom: 0.5rem;
+    }
+    
+    .register-btn {
+        width: 100%;
+        text-align: center;
+    }
+}
