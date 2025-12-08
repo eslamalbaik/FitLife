@@ -1,3 +1,18 @@
+# Security: Protect .env file
+<Files ".env">
+    Order allow,deny
+    Deny from all
+</Files>
+
+# Security: Protect sensitive files
+<FilesMatch "\.(env|log|ini|conf|bat)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Disable directory browsing
+Options -Indexes
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteBase /native/
@@ -13,4 +28,11 @@
 
     # Otherwise route everything to public/index.php (front controller)
     RewriteRule ^(.*)$ public/index.php [L,QSA]
+</IfModule>
+
+# Security Headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
 </IfModule>

@@ -9,7 +9,7 @@ FitLife is a comprehensive fitness and nutrition web application built with PHP,
 - **🥗 Diet Plans**: Access comprehensive diet plans (Keto, Vegan, Mediterranean, Low-Carb)
 - **📊 Calculators**: BMI and Calorie calculators for health assessment
 - **👤 User Profiles**: Personal profile management with health data tracking
-- **🔐 Authentication**: Secure login/register system with Google OAuth integration
+- **🔐 Authentication**: Secure login/register system
 
 ### For Administrators
 - **📝 Content Management**: Full CRUD operations for exercises and diet plans
@@ -23,8 +23,7 @@ FitLife is a comprehensive fitness and nutrition web application built with PHP,
 - **Database**: MySQL 8.0+
 - **Frontend**: HTML5, CSS3, JavaScript (ES6+)
 - **Framework**: Custom MVC architecture
-- **Authentication**: Google OAuth 2.0
-- **Dependencies**: Composer (Google API Client, Guzzle HTTP)
+- **Dependencies**: Composer
 
 ## 📋 Prerequisites
 
@@ -81,22 +80,7 @@ composer install
      ]
      ```
 
-### Step 5: Configure Google OAuth (Optional)
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Create a new project or select existing one
-3. Enable Google+ API
-4. Create OAuth 2.0 credentials
-5. Update `Core/Config.php`:
-   ```php
-   'google' => [
-       'client_id' => 'your_google_client_id',
-       'client_secret' => 'your_google_client_secret',
-       'redirect_uri' => 'http://localhost/native/google-auth/google-callback.php'
-   ]
-   ```
-
-### Step 6: Set Up File Permissions
+### Step 5: Set Up File Permissions
 
 ```bash
 # Create upload directories

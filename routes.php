@@ -10,10 +10,6 @@ $router->post("/register", "AuthController@register", name: "register")->only("g
 $router->post("/login", "AuthController@login", name: "new-login")->only("guest-only");
 $router->get("/logout", "AuthController@logout", name: "logout")->only("auth");
 
-// Google OAuth routes
-$router->get("/google-login", "AuthController@googleLogin", name: "google-login")->only("guest-only");
-$router->get("/google-callback", "AuthController@googleCallback", name: "google-callback")->only("guest-only");
-
 // ============================== Profile ==============================
 $router->get("/profile", "ProfileController@profileView", name: "profile")->only("auth");
 $router->post("/edit_profile", "ProfileController@editProfile", "edit_profile")->only("auth");

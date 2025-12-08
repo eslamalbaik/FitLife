@@ -5,7 +5,6 @@ namespace Http\Controllers;
 use Core\Database;
 use Core\Session;
 use Core\Validation;
-use Core\GoogleAuth;
 use Exception;
 
 class AuthController
@@ -207,101 +206,4 @@ class AuthController
         }
     }
 
-    public function googleLogin()
-    {
-        try {
-            $googleAuth = new GoogleAuth();
-            $authUrl = $googleAuth->getAuthUrl();
-            
-            header('Location: ' . $authUrl);
-            exit;
-        } catch (Exception $e) {
-            LogError("Google login redirect failed: " . $e->getMessage() . "\n");
-            Session::flash('error', 'Google login is currently unavailable. Please try again later.');
-            return redirect("/login");
-        }
-    }
-
-    public function googleCallback($_DATA)
-    {
-        try {
-            if (!isset($_DATA['code'])) {
-                throw new Exception("No authorization code returned from Google.");
-            }
-
-            $googleAuth = new GoogleAuth();
-            $googleUser = $googleAuth->authenticate($_DATA['code']);
-
-            // Check if user already exists
-            $stmt = $this->conn->prepare("SELECT * FROM users WHERE google_id = :google_id OR email = :email LIMIT 1");
-            $stmt->bindValue(':google_id', $googleUser['id']);
-            $stmt->bindValue(':email', $googleUser['email']);
-            $stmt->execute();
-            $user = $stmt->fetch();
-
-            if ($user) {
-                // If user exists but doesn't have google_id, update it
-                if (empty($user->google_id)) {
-                    $updateStmt = $this->conn->prepare("UPDATE users SET google_id = :google_id, avatar = :avatar WHERE id = :id");
-                    $updateStmt->bindValue(':google_id', $googleUser['id']);
-                    $updateStmt->bindValue(':avatar', $googleUser['avatar']);
-                    $updateStmt->bindValue(':id', $user->id);
-                    $updateStmt->execute();
-                }
-                $userId = $user->id;
-            } else {
-                // Create new user
-                $this->conn->beginTransaction();
-
-                $stmt = $this->conn->prepare("INSERT INTO users (name, email, google_id, avatar, role, status) VALUES (:name, :email, :google_id, :avatar, :role, :status)");
-                $stmt->bindValue(':name', $googleUser['name']);
-                $stmt->bindValue(':email', $googleUser['email']);
-                $stmt->bindValue(':google_id', $googleUser['id']);
-                $stmt->bindValue(':avatar', $googleUser['avatar']);
-                $stmt->bindValue(':role', 'user');
-                $stmt->bindValue(':status', 'active');
-                $stmt->execute();
-
-                $userId = $this->conn->lastInsertId();
-
-                // Insert user data with default values
-                $stmt = $this->conn->prepare("INSERT INTO user_data (user_id) VALUES (:user_id)");
-                $stmt->bindValue(':user_id', $userId, \PDO::PARAM_INT);
-                $stmt->execute();
-
-                $this->conn->commit();
-            }
-
-            // Start session
-            if (session_status() === PHP_SESSION_NONE) {
-                session_start();
-            }
-
-            session_regenerate_id(true);
-            Session::put('user', [
-                'id'    => $userId,
-                'name'  => $googleUser['name'],
-                'email' => $googleUser['email'],
-                'role'  => $user->role ?? 'user',
-                'avatar' => $googleUser['avatar']
-            ]);
-
-            Session::flash('success', 'Successfully logged in with Google!');
-            
-            // Redirect to home page
-            return redirect("/");
-
-        } catch (\PDOException $e) {
-            if ($this->conn->inTransaction()) {
-                $this->conn->rollBack();
-            }
-            LogError("<DB ERROR> Google callback failed: " . $e->getMessage() . "\n");
-            Session::flash('error', 'Something went wrong during Google login. Please try again.');
-            return redirect("/login");
-        } catch (Exception $e) {
-            LogError("Google callback failed: " . $e->getMessage() . "\n");
-            Session::flash('error', 'Google login failed. Please try again.');
-            return redirect("/login");
-        }
-    }
 }

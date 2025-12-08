@@ -25,27 +25,89 @@ document.body.appendChild(el);
 setTimeout(() => el.remove(), 2200);
 }
 
+function handleStepImageChange(input) {
+    const card = input.closest('[data-step]');
+    if (!card) return;
+    
+    const file = input.files && input.files[0];
+    if (!file) {
+        // Remove preview if file is cleared
+        const preview = card.querySelector('.current-image-preview');
+        if (preview) {
+            preview.remove();
+        }
+        // Update label
+        const label = input.previousElementSibling;
+        if (label && label.tagName === 'LABEL') {
+            label.textContent = 'Image File (Optional - will use Media image if empty)';
+        }
+        return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        // Remove old preview if exists
+        let previewDiv = card.querySelector('.current-image-preview');
+        if (!previewDiv) {
+            previewDiv = document.createElement('div');
+            previewDiv.className = 'col-12 current-image-preview';
+            const imageInputContainer = input.parentElement;
+            imageInputContainer.insertBefore(previewDiv, input);
+        }
+        
+        previewDiv.innerHTML = `
+            <label class="form-label">Current Image</label>
+            <div class="text-center">
+                <img src="${e.target.result}" alt="Step image" style="max-width: 100%; max-height: 100px; object-fit: cover; border-radius: 4px;">
+            </div>
+        `;
+        
+        // Update label
+        const label = input.previousElementSibling;
+        if (label && label.tagName === 'LABEL') {
+            label.textContent = 'Replace Image';
+        }
+        
+        // Update data attribute
+        card.setAttribute('data-existing-image', file.name);
+    };
+    reader.readAsDataURL(file);
+}
+
 // API Helper
 class AdminAPI {
 static async request(url, options = {}) {
     try {
+        console.log(`API Request: /native/api/admin/${url}`);
         const response = await fetch(`/native/api/admin/${url}`, {
             headers: {
                 'Content-Type': 'application/json',
                 ...options.headers
             },
+            credentials: 'same-origin',
             ...options
         });
         
+        console.log(`API Response status: ${response.status}`);
+        
         if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+            const errorText = await response.text();
+            console.error('API Error Response:', errorText);
+            throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
         }
         
         const data = await response.json();
-        console.log("data", data);
+        console.log("API Response data:", data);
+        
+        // Check if response contains error
+        if (data && data.error) {
+            throw new Error(data.error);
+        }
+        
         return data;
     } catch (error) {
         console.error('API request failed:', error);
+        console.error('Request URL:', `/native/api/admin/${url}`);
         throw error;
     }
 }
@@ -434,25 +496,43 @@ addRecipeCard(recipe = {}) {
 }
 
 collectList(containerId) {
-    return Array.from(document.getElementById(containerId)?.querySelectorAll('input') || [])
-        .map(i => i.value.trim()).filter(Boolean);
+    const container = document.getElementById(containerId);
+    if (!container) {
+        console.warn(`Container ${containerId} not found`);
+        return [];
+    }
+    const inputs = container.querySelectorAll('input');
+    const values = Array.from(inputs)
+        .map(i => i.value.trim())
+        .filter(Boolean);
+    console.log(`Collected ${values.length} items from ${containerId}:`, values);
+    return values;
 }
 
 collectRecipes() {
-    return $$('#recipes-list [data-recipe]').map(card => {
+    const recipeCards = $$('#recipes-list [data-recipe]');
+    console.log(`Found ${recipeCards.length} recipe cards`);
+    
+    const recipes = recipeCards.map((card, index) => {
         const get = f => card.querySelector(`[data-field="${f}"]`);
         const fileInput = get('imageFile');
         const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
         const existingImageName = card.getAttribute('data-existing-image') || '';
-        
-        return {
-            title: get('title').value.trim(),
-            time: Number(get('time').value || 0),
-            servings: Number(get('servings').value || 0),
+
+        const recipe = {
+            title: get('title')?.value.trim() || '',
+            time: Number(get('time')?.value || 0),
+            servings: Number(get('servings')?.value || 0),
             imageName: file ? file.name : existingImageName,
-            ingredients: splitLines(get('ingredients').value)
+            ingredients: splitLines(get('ingredients')?.value || '')
         };
+        
+        console.log(`Recipe ${index}:`, recipe);
+        return recipe;
     });
+    
+    console.log(`Collected ${recipes.length} recipes total`);
+    return recipes;
 }
 
 collectRecipeFiles() {
@@ -477,7 +557,7 @@ buildPayload(diet) {
         };
     });
 
-    return {
+    const payload = {
         diet: diet,
         hero: {
             title: $('#hero-title')?.value.trim() || '',
@@ -496,6 +576,9 @@ buildPayload(diet) {
         recipes: this.collectRecipes(),
         tips: this.collectList('tips-list')
     };
+    
+    console.log('Built payload for diet:', diet, payload);
+    return payload;
 }
 
 async updateDiet() {
@@ -709,7 +792,29 @@ async createDiet() {
         }
         
         const files = this.collectRecipeFiles();
+        
+        // Log payload for debugging
+        console.log('Creating diet plan with payload:', {
+            diet: payload.diet,
+            hero: payload.hero,
+            overview: payload.overview,
+            foods: {
+                allowed: payload.foods.allowed,
+                avoid: payload.foods.avoid
+            },
+            week: payload.week,
+            recipes: payload.recipes,
+            tips: payload.tips
+        });
+        console.log('Files to upload:', Object.keys(files));
+        
         const result = await AdminAPI.createDiet(payload, files);
+        console.log('Create diet result:', result);
+        
+        if (result.summary) {
+            console.log('Data saved:', result.summary);
+        }
+        
         show('Diet plan created successfully');
         
         // Reload table
@@ -765,7 +870,8 @@ init() {
     this.attachEventListeners();
     this.populateExerciseDropdown();
     this.loadExercisesTable();
-    this.loadExerciseData();
+    // Don't load exercise data on init - wait for user to select an exercise
+    // this.loadExerciseData();
 }
 
 attachEventListeners() {
@@ -802,6 +908,18 @@ attachEventListeners() {
             e.target.closest('[data-step]').remove();
         }
     });
+
+    // Apply Media image to all steps when Media image changes (only if new file, not old)
+    const exerciseImageInput = document.getElementById('exercise-image');
+    if (exerciseImageInput) {
+        exerciseImageInput.addEventListener('change', () => {
+            // Remove old image flag when new file is selected
+            if (exerciseImageInput.files && exerciseImageInput.files[0]) {
+                exerciseImageInput.removeAttribute('data-is-old-image');
+            }
+            this.applyMediaImageToAllSteps();
+        });
+    }
 }
 
 async populateExerciseDropdown() {
@@ -974,10 +1092,12 @@ populateExerciseForm(data) {
         this.populateList('optional-equipment-list', []);
     }
 
-    // Media - Set existing image data
+    // Media - Set existing image data (but don't use it as default for steps)
     const exerciseImageInput = document.getElementById('exercise-image');
     if (exerciseImageInput && data.image_name) {
+        // Store existing image for display only, but mark it so it won't be used as default for steps
         exerciseImageInput.setAttribute('data-existing-image', data.image_name);
+        exerciseImageInput.setAttribute('data-is-old-image', 'true'); // Mark as old image from DB
         
         // Show current image if it exists
         const existingImageSrc = data.image_name.startsWith('uploads/') ? 
@@ -996,6 +1116,15 @@ populateExerciseForm(data) {
             `;
             exerciseImageInput.parentNode.insertBefore(previewDiv, exerciseImageInput);
         }
+    }
+    
+    // Clear old image flag when user selects a new file
+    if (exerciseImageInput) {
+        exerciseImageInput.addEventListener('change', function() {
+            if (this.files && this.files[0]) {
+                this.removeAttribute('data-is-old-image'); // New file selected, not old image
+            }
+        });
     }
     
     $('#exercise-video').value = data.video_url || '';
@@ -1066,8 +1195,16 @@ addExerciseStepCard(step = {}) {
         (existingImageName.startsWith('uploads/') ? `/native/public/${existingImageName}` : `/native/public/assets/images/${existingImageName}`) : 
         '';
 
+    // Get Media image as default if step doesn't have its own image
+    // Only use Media image if a NEW file is selected (not existing image from DB)
+    const exerciseImageInput = document.getElementById('exercise-image');
+    const hasMediaImage = exerciseImageInput && exerciseImageInput.files && exerciseImageInput.files[0];
+    const isOldMediaImage = exerciseImageInput ? exerciseImageInput.getAttribute('data-is-old-image') === 'true' : false;
+    // Don't use existing image from DB as default - only use if new file is selected
+    const useMediaAsDefault = !existingImageName && hasMediaImage && !isOldMediaImage;
+
     container.insertAdjacentHTML('beforeend', `
-        <div class="card" data-step="${i}" data-existing-image="${existingImageName}">
+        <div class="card" data-step="${i}" data-existing-image="${existingImageName || (useMediaAsDefault ? 'MEDIA_IMAGE' : '')}">
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-12">
@@ -1093,10 +1230,17 @@ addExerciseStepCard(step = {}) {
                                 <img src="${existingImageSrc}" alt="Current step image" style="max-width: 100%; max-height: 100px; object-fit: cover; border-radius: 4px;">
                             </div>
                         </div>
+                    ` : useMediaAsDefault ? `
+                        <div class="col-12">
+                            <label class="form-label">Image (Using Media Image)</label>
+                            <div class="alert alert-info mb-2" style="font-size: 0.875rem;">
+                                <i class="bi bi-info-circle"></i> This step will use the Media image as default. You can upload a different image if needed.
+                            </div>
+                        </div>
                     ` : ''}
                     <div class="col-12">
-                        <label class="form-label">${existingImageSrc ? 'Replace Image' : 'Image File'}</label>
-                        <input type="file" accept="image/*" class="form-control" data-field="imageFile">
+                        <label class="form-label">${existingImageSrc ? 'Replace Image' : 'Image File (Optional - will use Media image if empty)'}</label>
+                        <input type="file" accept="image/*" class="form-control" data-field="imageFile" onchange="handleStepImageChange(this)">
                     </div>
                     <div class="col-12">
                         <button class="btn btn-sm btn-outline-danger" data-action="remove">Remove Step</button>
@@ -1105,6 +1249,43 @@ addExerciseStepCard(step = {}) {
             </div>
         </div>
     `);
+
+    // If Media image is selected, apply it to this new step and show preview
+    if (useMediaAsDefault && hasMediaImage) {
+        const newCard = container.querySelector(`[data-step="${i}"]`);
+        const fileInput = newCard.querySelector('[data-field="imageFile"]');
+        if (fileInput) {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(exerciseImageInput.files[0]);
+            fileInput.files = dataTransfer.files;
+            
+            // Show preview for Media image
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                let previewDiv = newCard.querySelector('.current-image-preview');
+                if (!previewDiv) {
+                    previewDiv = document.createElement('div');
+                    previewDiv.className = 'col-12 current-image-preview';
+                    const imageInputContainer = fileInput.parentElement;
+                    imageInputContainer.insertBefore(previewDiv, fileInput);
+                }
+                
+                previewDiv.innerHTML = `
+                    <label class="form-label">Current Image (Media)</label>
+                    <div class="text-center">
+                        <img src="${e.target.result}" alt="Step image from Media" style="max-width: 100%; max-height: 100px; object-fit: cover; border-radius: 4px;">
+                    </div>
+                `;
+                
+                // Update label
+                const label = fileInput.previousElementSibling;
+                if (label && label.tagName === 'LABEL') {
+                    label.textContent = 'Replace Image';
+                }
+            };
+            reader.readAsDataURL(exerciseImageInput.files[0]);
+        }
+    }
 }
 
 collectList(containerId) {
@@ -1113,19 +1294,116 @@ collectList(containerId) {
 }
 
 collectExerciseSteps() {
+    const exerciseImageInput = document.getElementById('exercise-image');
+    // Only use Media image if a NEW file is selected (not existing image from DB)
+    const mediaImageFile = exerciseImageInput && exerciseImageInput.files && exerciseImageInput.files[0] ? exerciseImageInput.files[0] : null;
+    const isOldMediaImage = exerciseImageInput ? exerciseImageInput.getAttribute('data-is-old-image') === 'true' : false;
+    
     return $$('#steps-list [data-step]').map(card => {
         const get = f => card.querySelector(`[data-field="${f}"]`);
         const fileInput = get('imageFile');
         const file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
         const existingImageName = card.getAttribute('data-existing-image') || '';
         
+        // Priority: 1. Step's own image file, 2. Media image (if new file selected), 3. Step's existing image from DB
+        let imageName = '';
+        if (file) {
+            // Step has its own image file (highest priority)
+            imageName = file.name;
+        } else if (mediaImageFile && !isOldMediaImage) {
+            // Use Media image if a NEW file is selected (not old image from DB)
+            // This will override existing images from DB
+            imageName = mediaImageFile.name;
+        } else if (existingImageName && existingImageName !== 'MEDIA_IMAGE') {
+            // Step has existing image from database (keep it only if no Media image)
+            imageName = existingImageName;
+        }
+        // If none of the above, imageName stays empty (no image for this step)
+        
         return {
             title: get('title').value.trim(),
             description: get('description').value.trim(),
             duration: Number(get('duration').value || 0),
             reps: Number(get('reps').value || 0),
-            imageName: file ? file.name : existingImageName
+            imageName: imageName
         };
+    });
+}
+
+applyMediaImageToAllSteps() {
+    const exerciseImageInput = document.getElementById('exercise-image');
+    if (!exerciseImageInput) return;
+
+    // Only apply if a NEW file is selected (not existing image from DB)
+    const hasFile = exerciseImageInput.files && exerciseImageInput.files[0];
+    const isOldImage = exerciseImageInput.getAttribute('data-is-old-image') === 'true';
+    
+    if (!hasFile || isOldImage) return; // Don't apply old images
+
+    // Apply Media image to ALL steps that don't have a file selected in their input
+    // This includes steps with existing images from DB - we'll replace them with Media image
+    $$('#steps-list [data-step]').forEach((card, index) => {
+        const fileInput = card.querySelector('[data-field="imageFile"]');
+        if (!fileInput) return;
+        
+        const hasStepFile = fileInput.files && fileInput.files.length > 0 && fileInput.files[0];
+        const existingImage = card.getAttribute('data-existing-image') || '';
+        const isUsingMediaImage = card.getAttribute('data-using-media-image') === 'true';
+        
+        // Apply Media image if:
+        // 1. Step doesn't have a file selected, OR
+        // 2. Step is already using Media image (to refresh it), OR
+        // 3. Step has existing image from DB but no file selected (override it)
+        const shouldApplyMedia = !hasStepFile || isUsingMediaImage || (existingImage && existingImage !== 'MEDIA_IMAGE' && !hasStepFile);
+        
+        if (shouldApplyMedia) {
+            console.log(`Applying Media image to step ${index}`);
+            
+            // Create a new FileList with the Media image
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(exerciseImageInput.files[0]);
+            fileInput.files = dataTransfer.files;
+            
+            // Mark step as using Media image
+            card.setAttribute('data-existing-image', 'MEDIA_IMAGE');
+            card.setAttribute('data-using-media-image', 'true');
+            
+            // Trigger change event to ensure the file is recognized
+            fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+            
+            // Remove old preview if it exists
+            const existingPreview = card.querySelector('.current-image-preview');
+            if (existingPreview) {
+                existingPreview.remove();
+            }
+            
+            // Create preview for Media image
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                // Check if preview already exists (avoid duplicates)
+                let previewDiv = card.querySelector('.current-image-preview');
+                if (!previewDiv) {
+                    previewDiv = document.createElement('div');
+                    previewDiv.className = 'col-12 current-image-preview';
+                    const imageInputContainer = fileInput.parentElement;
+                    imageInputContainer.insertBefore(previewDiv, fileInput);
+                }
+                
+                previewDiv.innerHTML = `
+                    <label class="form-label">Current Image (Media)</label>
+                    <div class="text-center">
+                        <img src="${e.target.result}" alt="Step image from Media" style="max-width: 100%; max-height: 100px; object-fit: cover; border-radius: 4px;">
+                    </div>
+                `;
+                
+                // Update label
+                const label = fileInput.previousElementSibling;
+                if (label && label.tagName === 'LABEL') {
+                    label.textContent = 'Replace Image';
+                }
+            };
+            reader.readAsDataURL(exerciseImageInput.files[0]);
+        }
     });
 }
 
@@ -1134,17 +1412,53 @@ collectExerciseFiles() {
     
     // Collect exercise main image
     const exerciseImageInput = document.getElementById('exercise-image');
-    if (exerciseImageInput && exerciseImageInput.files && exerciseImageInput.files[0]) {
-        files['exercise_image'] = exerciseImageInput.files[0];
+    // Only use Media image if a NEW file is selected (not existing image from DB)
+    const mediaImageFile = exerciseImageInput && exerciseImageInput.files && exerciseImageInput.files[0] ? exerciseImageInput.files[0] : null;
+    const isOldMediaImage = exerciseImageInput ? exerciseImageInput.getAttribute('data-is-old-image') === 'true' : false;
+    
+    // Only send Media image if it's a new file (not old image from DB)
+    if (mediaImageFile && !isOldMediaImage) {
+        files['exercise_image'] = mediaImageFile;
     }
     
-    // Collect step images
+    // Collect step images - use Media image as default ONLY if a new file is selected
     $$('#steps-list [data-step]').forEach((card, index) => {
         const fileInput = card.querySelector('[data-field="imageFile"]');
-        if (fileInput && fileInput.files && fileInput.files[0]) {
-            files[`step_image_${index}`] = fileInput.files[0];
+        if (!fileInput) return;
+        
+        const existingImage = card.getAttribute('data-existing-image') || '';
+        const usingMediaImage = card.getAttribute('data-using-media-image') === 'true';
+        const hasStepFile = fileInput.files && fileInput.files.length > 0 && fileInput.files[0];
+        
+        // Check if file is actually available (sometimes DataTransfer doesn't work immediately)
+        let actualFile = null;
+        if (hasStepFile) {
+            actualFile = fileInput.files[0];
         }
+        
+        console.log(`Step ${index} file collection:`, {
+            hasStepFile: !!actualFile,
+            usingMediaImage,
+            existingImage,
+            hasMediaFile: !!mediaImageFile,
+            isOldMediaImage
+        });
+        
+        if (actualFile) {
+            // Step has its own image file (highest priority)
+            files[`step_image_${index}`] = actualFile;
+            console.log(`Step ${index}: Using step's own file`);
+        } else if (mediaImageFile && !isOldMediaImage) {
+            // Use Media image for ALL steps that don't have their own file
+            // This includes steps with existing images from DB - Media image will override them
+            files[`step_image_${index}`] = mediaImageFile;
+            console.log(`Step ${index}: Using Media image`);
+        }
+        // If no Media file and no step file, don't send file
+        // The existing image name will be used from collectExerciseSteps (if any)
     });
+    
+    console.log('Collected files for steps:', Object.keys(files).filter(k => k.startsWith('step_image_')));
     
     return files;
 }
@@ -1242,8 +1556,15 @@ async loadExercisesTable() {
 
     try {
         console.log('Loading exercises table...');
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Loading exercises...</td></tr>';
+        
         const exercises = await AdminAPI.getAllExercisesForTable();
         console.log('Exercises loaded:', exercises);
+
+        // Check if response has error
+        if (exercises && exercises.error) {
+            throw new Error(exercises.error);
+        }
 
         if (!exercises || exercises.length === 0) {
             tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No exercises found</td></tr>';
@@ -1251,8 +1572,9 @@ async loadExercisesTable() {
         }
 
         tbody.innerHTML = exercises.map(ex => {
-            // Escape exercise_type for onclick handler
-            const exerciseType = (ex.exercise_type || '').replace(/'/g, "\\'");
+            // Use data attributes instead of inline onclick to avoid syntax errors
+            const exerciseType = ex.exercise_type || '';
+            const exerciseTypeEscaped = exerciseType.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
             return `
             <tr>
                 <td>${ex.id || 'N/A'}</td>
@@ -1262,23 +1584,48 @@ async loadExercisesTable() {
                 <td>${ex.duration_minutes || 0} min</td>
                 <td><span class="badge ${ex.status === 'active' ? 'bg-success' : 'bg-secondary'}">${ex.status || 'inactive'}</span></td>
                 <td>
-                    <button class="btn btn-sm btn-primary me-1" onclick="if(window.exerciseManager) window.exerciseManager.editExercise('${exerciseType}')">
+                    <button class="btn btn-sm btn-primary me-1 btn-edit-exercise" data-exercise-type="${exerciseTypeEscaped}">
                         <i class="bi bi-pencil"></i> Edit
                     </button>
-                    <button class="btn btn-sm btn-danger" onclick="if(window.exerciseManager) window.exerciseManager.deleteExercise('${exerciseType}')">
+                    <button class="btn btn-sm btn-danger btn-delete-exercise" data-exercise-type="${exerciseTypeEscaped}">
                         <i class="bi bi-trash"></i> Delete
                     </button>
                 </td>
             </tr>
         `;
         }).join('');
+        
+        // Add event listeners for edit and delete buttons
+        tbody.querySelectorAll('.btn-edit-exercise').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const exerciseType = e.target.closest('.btn-edit-exercise').getAttribute('data-exercise-type');
+                if (window.exerciseManager && exerciseType) {
+                    window.exerciseManager.editExercise(exerciseType);
+                }
+            });
+        });
+        
+        tbody.querySelectorAll('.btn-delete-exercise').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const exerciseType = e.target.closest('.btn-delete-exercise').getAttribute('data-exercise-type');
+                if (window.exerciseManager && exerciseType) {
+                    window.exerciseManager.deleteExercise(exerciseType);
+                }
+            });
+        });
     } catch (error) {
         console.error('Failed to load exercises table:', error);
+        console.error('Error details:', {
+            message: error.message,
+            stack: error.stack,
+            name: error.name
+        });
         tbody.innerHTML = `
             <tr>
                 <td colspan="7" class="text-center text-danger">
                     <i class="bi bi-exclamation-triangle me-2"></i>
                     Error loading exercises: ${error.message || 'Unknown error'}
+                    <br><small class="text-muted">Check console for details</small>
                 </td>
             </tr>
         `;

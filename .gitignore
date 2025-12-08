@@ -6,3 +6,26 @@ uploads/
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Development files
+*.bat
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Temporary PHP files
+*_fix.php
+*_debug.php
+test_*.php
+debug_*.php
+check_*.php
+complete_*.php
+ensure_*.php
+final_*.php
+insert_*.php
+populate_*.php
+run_*.php
+update_*.php
+create_*.php
+copy_*.php

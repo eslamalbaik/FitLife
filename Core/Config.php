@@ -12,13 +12,6 @@ class Config {
             'user' => '',
             'password' => ''
         ],
-        
-        'google' => [
-            'client_id' => '',
-            'client_secret' => '',
-            'redirect_uri' => 'http://localhost/native/google-auth/google-callback.php',
-            'scopes' => ['email', 'profile']
-        ],
 
         'app' => [
             'root' => '',
@@ -49,10 +42,6 @@ class Config {
         self::$config['db']['charset'] = $_ENV['DB_CHARSET'] ?? 'utf8mb4';
         self::$config['db']['user'] = $_ENV['DB_USER'] ?? 'root';
         self::$config['db']['password'] = $_ENV['DB_PASSWORD'] ?? '';
-
-        self::$config['google']['client_id'] = $_ENV['GOOGLE_CLIENT_ID'] ?? '';
-        self::$config['google']['client_secret'] = $_ENV['GOOGLE_CLIENT_SECRET'] ?? '';
-        self::$config['google']['redirect_uri'] = $_ENV['GOOGLE_REDIRECT_URI'] ?? 'http://localhost/native/google-auth/google-callback.php';
 
         self::$config['app']['root'] = $_ENV['APP_ROOT'] ?? '/native';
         self::$config['app']['base_url'] = $_ENV['APP_BASE_URL'] ?? 'http://localhost/native';

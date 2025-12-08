@@ -111,20 +111,6 @@
                             </div>
                             <button type="submit" class="btn btn-primary btn-lg w-100">Create account</button>
                         </form>
-                        <div class="sep my-4 text-center"><span>or sign up with</span></div>
-                        <div class="row g-2">
-                            <div class="col-12">
-                                <a href="<?= route('google-login'); ?>" class="btn btn-google w-100">
-                                    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg" class="me-2">
-                                        <path d="M16.51 8H8.98v3h4.3c-.18 1-.74 1.48-1.6 2.04v2.01h2.6a7.8 7.8 0 002.38-5.88c0-.57-.05-.66-.15-1.18z" fill="#4285F4"/>
-                                        <path d="M8.98 17c2.16 0 3.97-.72 5.3-1.94l-2.6-2.04a6.8 6.8 0 01-10.27-3.54H1.83v2.07A8 8 0 008.98 17z" fill="#34A853"/>
-                                        <path d="M4.41 10.98a6.8 6.8 0 010-3.96V4.95H1.83a8 8 0 000 7.09l2.58-2.06z" fill="#FBBC05"/>
-                                        <path d="M8.98 4.02c1.16 0 2.19.4 3.01 1.2l2.26-2.26A7.8 7.8 0 008.98 1a8 8 0 00-7.15 3.95l2.58 2.07c.64-1.9 2.4-3.02 4.57-3.02z" fill="#EA4335"/>
-                                    </svg>
-                                    Continue with Google
-                                </a>
-                            </div>
-                        </div>
                         <p class="text-center text-muted mt-4 mb-0">Already have an account? <a href="<?= route("login"); ?>">Sign in</a></p>
                     </div>
                 </div>

@@ -196,6 +196,9 @@ class AdminController
             $recipes = $input['recipes'] ?? [];
             $tips = $input['tips'] ?? [];
 
+            // Log received data for debugging
+            error_log("Create Diet - Type: {$dietType}, Foods Allowed: " . count($foods['allowed'] ?? []) . ", Foods Avoid: " . count($foods['avoid'] ?? []) . ", Recipes: " . count($recipes) . ", Tips: " . count($tips) . ", Week Days: " . count($week));
+
             // Check if diet type already exists
             $checkSql = "SELECT id FROM diet_plans WHERE diet_type = ?";
             $stmt = $this->db->prepare($checkSql);
@@ -227,28 +230,54 @@ class AdminController
             $dietPlanId = $this->db->lastInsertId();
 
             // Insert features
+            $featuresCount = 0;
             foreach ($overview['features'] ?? [] as $index => $feature) {
-                $stmt = $this->db->prepare("INSERT INTO diet_features (diet_plan_id, feature_text, sort_order) VALUES (?, ?, ?)");
-                $stmt->execute([$dietPlanId, $feature, $index]);
+                if (!empty(trim($feature))) {
+                    $stmt = $this->db->prepare("INSERT INTO diet_features (diet_plan_id, feature_text, sort_order) VALUES (?, ?, ?)");
+                    $stmt->execute([$dietPlanId, trim($feature), $index]);
+                    $featuresCount++;
+                }
             }
+            error_log("Inserted {$featuresCount} features for diet plan ID: {$dietPlanId}");
 
             // Insert foods
+            $allowedCount = 0;
             foreach ($foods['allowed'] ?? [] as $index => $food) {
-                $stmt = $this->db->prepare("INSERT INTO diet_foods (diet_plan_id, food_name, food_type, sort_order) VALUES (?, ?, 'allowed', ?)");
-                $stmt->execute([$dietPlanId, $food, $index]);
+                if (!empty(trim($food))) {
+                    $stmt = $this->db->prepare("INSERT INTO diet_foods (diet_plan_id, food_name, food_type, sort_order) VALUES (?, ?, 'allowed', ?)");
+                    $stmt->execute([$dietPlanId, trim($food), $index]);
+                    $allowedCount++;
+                }
             }
+            $avoidCount = 0;
             foreach ($foods['avoid'] ?? [] as $index => $food) {
-                $stmt = $this->db->prepare("INSERT INTO diet_foods (diet_plan_id, food_name, food_type, sort_order) VALUES (?, ?, 'avoid', ?)");
-                $stmt->execute([$dietPlanId, $food, $index]);
+                if (!empty(trim($food))) {
+                    $stmt = $this->db->prepare("INSERT INTO diet_foods (diet_plan_id, food_name, food_type, sort_order) VALUES (?, ?, 'avoid', ?)");
+                    $stmt->execute([$dietPlanId, trim($food), $index]);
+                    $avoidCount++;
+                }
             }
+            error_log("Inserted {$allowedCount} allowed foods and {$avoidCount} avoid foods for diet plan ID: {$dietPlanId}");
 
             // Insert weekly meal plan
+            $weekCount = 0;
             foreach ($week as $day => $meals) {
-                $stmt = $this->db->prepare("INSERT INTO diet_meal_plans (diet_plan_id, day_of_week, breakfast, lunch, dinner) VALUES (?, ?, ?, ?, ?)");
-                $stmt->execute([$dietPlanId, $day, $meals['breakfast'] ?? '', $meals['lunch'] ?? '', $meals['dinner'] ?? '']);
+                if (is_array($meals)) {
+                    $stmt = $this->db->prepare("INSERT INTO diet_meal_plans (diet_plan_id, day_of_week, breakfast, lunch, dinner) VALUES (?, ?, ?, ?, ?)");
+                    $stmt->execute([
+                        $dietPlanId, 
+                        $day, 
+                        trim($meals['breakfast'] ?? ''), 
+                        trim($meals['lunch'] ?? ''), 
+                        trim($meals['dinner'] ?? '')
+                    ]);
+                    $weekCount++;
+                }
             }
+            error_log("Inserted {$weekCount} meal plan days for diet plan ID: {$dietPlanId}");
 
             // Insert recipes
+            $recipesCount = 0;
             foreach ($recipes as $index => $recipe) {
                 $imagePath = null;
                 
@@ -265,20 +294,45 @@ class AdminController
                 $rTime = isset($recipe['time']) && is_numeric($recipe['time']) ? max(1, (int)$recipe['time']) : 15;
                 $rServ = isset($recipe['servings']) && is_numeric($recipe['servings']) ? max(1, (int)$recipe['servings']) : 2;
 
-                $stmt = $this->db->prepare("INSERT INTO diet_recipes (diet_plan_id, title, time_minutes, servings, image_name, ingredients, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)");
-                $stmt->execute([$dietPlanId, $rTitle, $rTime, $rServ, 
-                     $imagePath ?: ($recipe['imageName'] ?? ''), $recipe['ingredients'] ? implode('\\n', $recipe['ingredients']) : '', $index]);
+                if (!empty($rTitle)) {
+                    $stmt = $this->db->prepare("INSERT INTO diet_recipes (diet_plan_id, title, time_minutes, servings, image_name, ingredients, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                    $ingredients = is_array($recipe['ingredients'] ?? []) 
+                        ? implode('\\n', array_filter($recipe['ingredients'])) 
+                        : (trim($recipe['ingredients'] ?? '') ?: '');
+                    $stmt->execute([$dietPlanId, $rTitle, $rTime, $rServ, 
+                         $imagePath ?: ($recipe['imageName'] ?? ''), $ingredients, $index]);
+                    $recipesCount++;
+                }
             }
+            error_log("Inserted {$recipesCount} recipes for diet plan ID: {$dietPlanId}");
 
             // Insert tips
+            $tipsCount = 0;
             foreach ($tips as $index => $tip) {
-                $stmt = $this->db->prepare("INSERT INTO diet_tips (diet_plan_id, tip_text, sort_order) VALUES (?, ?, ?)");
-                $stmt->execute([$dietPlanId, $tip, $index]);
+                if (!empty(trim($tip))) {
+                    $stmt = $this->db->prepare("INSERT INTO diet_tips (diet_plan_id, tip_text, sort_order) VALUES (?, ?, ?)");
+                    $stmt->execute([$dietPlanId, trim($tip), $index]);
+                    $tipsCount++;
+                }
             }
+            error_log("Inserted {$tipsCount} tips for diet plan ID: {$dietPlanId}");
 
             $this->db->commit();
             
-            return Response::json(['message' => 'Diet plan created successfully', 'diet_type' => $dietType]);
+            error_log("Diet plan created successfully - ID: {$dietPlanId}, Type: {$dietType}");
+            return Response::json([
+                'message' => 'Diet plan created successfully', 
+                'diet_type' => $dietType,
+                'diet_plan_id' => $dietPlanId,
+                'summary' => [
+                    'features' => $featuresCount,
+                    'allowed_foods' => $allowedCount,
+                    'avoid_foods' => $avoidCount,
+                    'meal_plan_days' => $weekCount,
+                    'recipes' => $recipesCount,
+                    'tips' => $tipsCount
+                ]
+            ]);
         } catch (\Exception $e) {
             $this->db->rollback();
             return Response::json(['error' => 'Failed to create diet plan: ' . $e->getMessage()], 500);
@@ -625,9 +679,16 @@ class AdminController
             $stmt->execute();
             $exercises = $stmt->fetchAll();
             
+            // Log for debugging
+            error_log("getAllExercisesForTable: Found " . count($exercises) . " exercises");
+            
             return Response::json($exercises);
+        } catch (\PDOException $e) {
+            error_log("Database error in getAllExercisesForTable: " . $e->getMessage());
+            return Response::json(['error' => 'Database error: ' . $e->getMessage()], 500);
         } catch (\Exception $e) {
-            return Response::json(['error' => 'Failed to fetch exercises'], 500);
+            error_log("Error in getAllExercisesForTable: " . $e->getMessage());
+            return Response::json(['error' => 'Failed to fetch exercises: ' . $e->getMessage()], 500);
         }
     }
 
@@ -953,14 +1014,21 @@ class AdminController
                 if (isset($files["step_image_{$index}"]) && $files["step_image_{$index}"]['error'] === UPLOAD_ERR_OK) {
                     try {
                         $stepImagePath = $this->handleFileUpload($files["step_image_{$index}"], 'image');
+                        error_log("Step {$index} image uploaded: {$stepImagePath}");
                     } catch (\Exception $e) {
-                        error_log("Failed to upload step image: " . $e->getMessage());
+                        error_log("Failed to upload step image {$index}: " . $e->getMessage());
                     }
+                } else {
+                    error_log("Step {$index} no file uploaded. imageName: " . ($step['imageName'] ?? 'empty'));
                 }
+
+                // Use uploaded file path if available, otherwise use imageName from payload
+                $finalImageName = $stepImagePath ?: ($step['imageName'] ?? '');
+                error_log("Step {$index} final image_name: {$finalImageName}");
 
                 $stmt = $this->db->prepare("INSERT INTO exercise_steps (exercise_id, title, description, duration_seconds, repetitions, image_name, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)");
                 $stmt->execute([$exerciseId, $step['title'] ?? '', $step['description'] ?? '', 
-                     $step['duration'] ?? 30, $step['reps'] ?? 10, $stepImagePath ?: ($step['imageName'] ?? ''), $index]);
+                     $step['duration'] ?? 30, $step['reps'] ?? 10, $finalImageName, $index]);
             }
 
             // Update equipment

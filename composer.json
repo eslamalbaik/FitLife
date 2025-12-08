@@ -6,6 +6,24 @@
         }
     },
     "require": {
-        "google/apiclient": "^2.18"
-    }
+    },
+    "config": {
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "optimize-autoloader": false,
+        "process-timeout": 900,
+        "cache-timeout": 3600,
+        "cache-files-maxsize": "300MiB",
+        "cache-files-ttl": 15552000,
+        "use-github-api": false,
+        "github-protocols": ["https"],
+        "secure-http": true,
+        "disable-tls": false
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://repo.packagist.org"
+        }
+    ]
 }

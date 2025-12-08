@@ -13,7 +13,10 @@ function getDietTypeFromUrl() {
 // Fetch diet plan data from API
 async function fetchDietPlanData(dietType) {
     try {
-        const response = await fetch(`/native/api/diet-plan?type=${encodeURIComponent(dietType)}`);
+        const apiUrl = `/native/api/diet-plan?type=${encodeURIComponent(dietType)}`;
+        console.log('Fetching diet plan data from:', apiUrl);
+        
+        const response = await fetch(apiUrl);
         
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
@@ -24,6 +27,13 @@ async function fetchDietPlanData(dietType) {
         
         const data = await response.json();
         console.log('Diet plan data received:', data);
+        console.log('Data keys:', Object.keys(data));
+        console.log('Diet Type:', data.diet_type);
+        console.log('Allowed foods count:', data.allowed_foods?.length || 0, data.allowed_foods);
+        console.log('Avoid foods count:', data.avoid_foods?.length || 0, data.avoid_foods);
+        console.log('Meal plan count:', data.meal_plan?.length || 0);
+        console.log('Recipes count:', data.recipes?.length || 0);
+        console.log('Tips count:', data.tips?.length || 0);
         
         // Check if response contains error
         if (data.error) {
@@ -31,9 +41,18 @@ async function fetchDietPlanData(dietType) {
             throw new Error(data.error);
         }
         
+        // Validate that we have at least basic data
+        if (!data.id || !data.diet_type) {
+            console.warn('Diet plan data missing required fields:', data);
+        }
+        
         return data;
     } catch (error) {
         console.error('Error fetching diet plan data:', error);
+        console.error('Error details:', {
+            message: error.message,
+            stack: error.stack
+        });
         return null;
     }
 }
@@ -114,48 +133,68 @@ function populateFeaturesSection(dietData) {
 
 // Populate foods section
 function populateFoodsSection(dietData) {
+    console.log('Populating foods section...', {
+        allowed_foods: dietData.allowed_foods,
+        avoid_foods: dietData.avoid_foods
+    });
+    
     const allowedFoodsList = document.getElementById('allowedFoodsList');
     const avoidFoodsList = document.getElementById('avoidFoodsList');
     
     if (allowedFoodsList) {
         allowedFoodsList.innerHTML = '';
         if (dietData.allowed_foods && dietData.allowed_foods.length > 0) {
+            console.log('Adding', dietData.allowed_foods.length, 'allowed foods');
             dietData.allowed_foods.forEach(food => {
                 const li = document.createElement('li');
                 li.textContent = food;
                 allowedFoodsList.appendChild(li);
             });
         } else {
+            console.warn('No allowed foods found');
             allowedFoodsList.innerHTML = '<li>No specific foods listed</li>';
         }
+    } else {
+        console.error('allowedFoodsList element not found');
     }
     
     if (avoidFoodsList) {
         avoidFoodsList.innerHTML = '';
         if (dietData.avoid_foods && dietData.avoid_foods.length > 0) {
+            console.log('Adding', dietData.avoid_foods.length, 'avoid foods');
             dietData.avoid_foods.forEach(food => {
                 const li = document.createElement('li');
                 li.textContent = food;
                 avoidFoodsList.appendChild(li);
             });
         } else {
+            console.warn('No avoid foods found');
             avoidFoodsList.innerHTML = '<li>No specific restrictions listed</li>';
         }
+    } else {
+        console.error('avoidFoodsList element not found');
     }
 }
 
 // Populate meal plan section
 function populateMealPlanSection(dietData) {
+    console.log('Populating meal plan section...', dietData.meal_plan);
+    
     const mealPlanGrid = document.getElementById('mealPlanGrid');
-    if (!mealPlanGrid) return;
+    if (!mealPlanGrid) {
+        console.error('mealPlanGrid element not found');
+        return;
+    }
     
     mealPlanGrid.innerHTML = '';
     
     if (!dietData.meal_plan || dietData.meal_plan.length === 0) {
+        console.warn('No meal plan data found');
         mealPlanGrid.innerHTML = '<div class="col-12 text-center text-muted">No meal plan available for this diet.</div>';
         return;
     }
     
+    console.log('Adding', dietData.meal_plan.length, 'days of meal plans');
     dietData.meal_plan.forEach(day => {
         const dayDiv = document.createElement('div');
         dayDiv.className = 'meal-day';
@@ -184,16 +223,23 @@ function populateMealPlanSection(dietData) {
 
 // Populate recipes section
 function populateRecipesSection(dietData) {
+    console.log('Populating recipes section...', dietData.recipes);
+    
     const recipesContainer = document.getElementById('recipesContainer');
-    if (!recipesContainer) return;
+    if (!recipesContainer) {
+        console.error('recipesContainer element not found');
+        return;
+    }
     
     recipesContainer.innerHTML = '';
     
     if (!dietData.recipes || dietData.recipes.length === 0) {
+        console.warn('No recipes data found');
         recipesContainer.innerHTML = '<div class="col-12 text-center text-muted">No recipes available for this diet.</div>';
         return;
     }
     
+    console.log('Adding', dietData.recipes.length, 'recipes');
     dietData.recipes.forEach(recipe => {
         const recipeCard = document.createElement('div');
         recipeCard.className = 'recipe-card';
@@ -230,16 +276,23 @@ function populateRecipesSection(dietData) {
 
 // Populate tips section
 function populateTipsSection(dietData) {
+    console.log('Populating tips section...', dietData.tips);
+    
     const tipsContainer = document.getElementById('tipsContainer');
-    if (!tipsContainer) return;
+    if (!tipsContainer) {
+        console.error('tipsContainer element not found');
+        return;
+    }
     
     tipsContainer.innerHTML = '';
     
     if (!dietData.tips || dietData.tips.length === 0) {
+        console.warn('No tips data found');
         tipsContainer.innerHTML = '<div class="col-12 text-center text-muted">No tips available for this diet.</div>';
         return;
     }
     
+    console.log('Adding', dietData.tips.length, 'tips');
     dietData.tips.forEach(tip => {
         const tipCard = document.createElement('div');
         tipCard.className = 'tip-card';
@@ -301,6 +354,16 @@ async function loadDietPlanData() {
         if (subtitleElement) subtitleElement.textContent = 'Unable to load diet information. Please try again later.';
         return;
     }
+    
+    // Debug: Log data structure
+    console.log('Diet plan data structure:', {
+        features: dietData.features?.length || 0,
+        allowed_foods: dietData.allowed_foods?.length || 0,
+        avoid_foods: dietData.avoid_foods?.length || 0,
+        meal_plan: dietData.meal_plan?.length || 0,
+        recipes: dietData.recipes?.length || 0,
+        tips: dietData.tips?.length || 0
+    });
     
     // Populate all sections
     populateHeroSection(dietData);

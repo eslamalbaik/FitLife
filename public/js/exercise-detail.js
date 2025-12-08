@@ -286,16 +286,13 @@ function populateExerciseSteps(steps) {
         const completedClass = isCompleted ? 'completed' : '';
         
         // Build image path - use image_path if available, otherwise use default
-        // Special case: If step title is "Starting Position", use the default image
         let imageSrc = '/native/public/assets/images/athletic-middle-age-man-doing-stomach-workouts-home.jpg';
-        if (step.title && step.title.toLowerCase() === 'starting position') {
-            // Always use the default image for "Starting Position" steps
-            imageSrc = '/native/public/assets/images/athletic-middle-age-man-doing-stomach-workouts-home.jpg';
-        } else if (step.image_path) {
+        if (step.image_path) {
             imageSrc = fixImagePath(step.image_path);
         } else if (step.image_name) {
             imageSrc = fixImagePath(step.image_name);
         }
+        // If no image is provided, use default image (already set above)
         
         console.log(`Step ${stepNumber} image:`, { image_path: step.image_path, image_name: step.image_name, final: imageSrc });
         
@@ -838,16 +835,13 @@ class StepTimer {
         document.getElementById('timerStepTitle').textContent = stepData.title || `Step ${stepIndex + 1}`;
         
         // Build image path for timer overlay
-        // Special case: If step title is "Starting Position", use the default image
         let stepImageSrc = '/native/public/assets/images/athletic-middle-age-man-doing-stomach-workouts-home.jpg';
-        if (stepData.title && stepData.title.toLowerCase() === 'starting position') {
-            // Always use the default image for "Starting Position" steps
-            stepImageSrc = '/native/public/assets/images/athletic-middle-age-man-doing-stomach-workouts-home.jpg';
-        } else if (stepData.image_path) {
+        if (stepData.image_path) {
             stepImageSrc = fixImagePath(stepData.image_path);
         } else if (stepData.image_name) {
             stepImageSrc = fixImagePath(stepData.image_name);
         }
+        // If no image is provided, use default image (already set above)
         
         const timerStepImage = document.getElementById('timerStepImage');
         if (timerStepImage) {
